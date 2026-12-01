@@ -206,7 +206,7 @@ var CFG = {
   /* timing */
   baseRate:    0.045, /* orbits per second at 1× speed */
   transitSlow: 0.45,  /* playback rate multiplier while the comet is transiting */
-  lcWindow:    0.35,  /* light-curve window, in orbital phase */
+  lcWindow:    0.50,  /* light-curve window, in orbital phase (half before now, half after) */
   noise:       0.04   /* photometric scatter, as a fraction of dip depth */
 };
 /* ──────────────────────────────────────────────── */
@@ -554,7 +554,7 @@ function drawLC() {
   var yMin  = 1.0 - D * 1.22 - 3 * sigN;
   var yMax  = 1.0 + 4 * sigN;
   var WIN   = CFG.lcWindow;
-  var p1    = t, p0 = t - WIN;
+  var p0    = t - WIN / 2, p1 = t + WIN / 2;   /* 'now' sits in the middle */
 
   function yToCanvas(flux) { return pt + gh * (1.0 - (flux - yMin) / (yMax - yMin)); }
   function xToCanvas(p)    { return pl + (p - p0) / WIN * gw; }
@@ -609,7 +609,7 @@ function drawLC() {
   /* Observed points (fixed cadence in phase; noise is tied to each exposure) */
   var NOBS = 600, ds = 1 / NOBS;
   ctx.fillStyle = 'rgba(123,184,232,0.85)';
-  for (var k = Math.ceil(p0 / ds); k * ds <= p1; k++) {
+  for (var k = Math.ceil(p0 / ds); k * ds <= t; k++) {   /* observed only up to now */
     var kk = ((k % NOBS) + NOBS) % NOBS;
     var fo = fluxModel(k * ds) + gauss(kk) * sigN;
     ctx.beginPath(); ctx.arc(xToCanvas(k * ds), yToCanvas(fo), 1.3, 0, Math.PI * 2); ctx.fill();
@@ -619,21 +619,21 @@ function drawLC() {
   var NM = 320;
   ctx.beginPath();
   for (var n = 0; n <= NM; n++) {
-    var pm = p0 + (n / NM) * WIN;
+    var pm = p0 + (n / NM) * (t - p0);
     var mx = xToCanvas(pm), my = yToCanvas(fluxModel(pm));
     if (n === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
   }
   ctx.strokeStyle = 'rgba(232,168,123,0.85)';
   ctx.lineWidth   = 1.4;
   ctx.stroke();
-  ctx.lineTo(pl + gw, yToCanvas(1.0)); ctx.lineTo(pl, yToCanvas(1.0)); ctx.closePath();
+  ctx.lineTo(xToCanvas(t), yToCanvas(1.0)); ctx.lineTo(pl, yToCanvas(1.0)); ctx.closePath();
   ctx.fillStyle = 'rgba(232,168,123,0.07)';
   ctx.fill();
   ctx.restore();
 
-  /* Now marker (right edge) */
+  /* Now marker (centre) */
   var flux = fluxModel(t);
-  var nowX = pl + gw, nowY = yToCanvas(flux);
+  var nowX = xToCanvas(t), nowY = yToCanvas(flux);
   ctx.beginPath(); ctx.moveTo(nowX, pt); ctx.lineTo(nowX, pt + gh);
   ctx.strokeStyle = 'rgba(232,123,123,0.55)';
   ctx.lineWidth   = 1.0;
